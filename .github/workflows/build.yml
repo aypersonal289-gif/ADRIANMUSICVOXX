@@ -1,0 +1,24 @@
+name: Windows VST3
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DAMV_TESTS=ON
+      - run: cmake --build build --config Release --parallel
+      - shell: pwsh
+        run: |
+          $t = Get-ChildItem build -Recurse -Filter amv_test.exe | Select-Object -First 1
+          & $t.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\AdrianMusicVox.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AdrianMusicVox-Windows
+          path: |
+            installer/Output/*.exe
+            build/AdrianMusicVox_artefacts/Release/VST3/
